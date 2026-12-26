@@ -222,7 +222,7 @@ struct TerminalPane: View {
                 let terminalFade = !isSelected && panel.frame != nil && panel.covers ? 0 : fade
                 let clearance = controlsClearance(card, in: bounds)
                 PaneCardChrome(session: item.session, isSelected: isSelected,
-                               background: paneBackground, controlsClearance: clearance,
+                               background: paneBackground(for: id), controlsClearance: clearance,
                                panelEdgeX: panel.frame.flatMap { panel.covers ? nil : $0.minX - card.minX },
                                contentFade: fade)
                     .frame(width: card.width, height: card.height)
@@ -274,7 +274,7 @@ struct TerminalPane: View {
                     // initial `onChange`, and a shared key lets that late report clear
                     // `rendering` for a pane still on screen.
                     StreamLinkReport(isVisible: isVisible, viewport: streamViewport,
-                                     colors: store.streamTheme(dark: colorScheme == .dark),
+                                     colors: store.streamTheme(dark: colorScheme == .dark, for: id),
                                      scrollbackBytes: store.streamScrollbackBytes,
                                      link: link,
                                      report: { visible, viewer, viewport in
@@ -305,7 +305,7 @@ struct TerminalPane: View {
                         // One view per link: a relaunch attaches a new one.
                         .id(ObjectIdentifier(link))
                         .frame(width: rect.width, height: rect.height)
-                        .background(paneBackground)
+                        .background(paneBackground(for: id))
                         .clipShape(PaneCard.bodyClip(leading: true, trailing: panel.frame == nil))
                         .position(x: rect.midX, y: rect.midY)
                         .opacity(terminalFade)
@@ -324,7 +324,7 @@ struct TerminalPane: View {
                     context: context,
                     paneSize: rect.size,
                     paddingX: CGFloat(settings.windowPadding),
-                    background: paneBackground,
+                    background: paneBackground(for: id),
                     onViewport: { grid in store.reportViewport(grid, for: id) }
                 ) {
                     ManagedTerminalSurface(
@@ -360,7 +360,7 @@ struct TerminalPane: View {
                 // An open panel on a card without focus: the picture it left, which a
                 // click turns back into the live panel by focusing the card.
                 if let frame = panel.frame, !isSelected, isVisible {
-                    PanelSnapshot(image: store.panelSnapshots[id], background: paneBackground)
+                    PanelSnapshot(image: store.panelSnapshots[id], background: paneBackground(for: id))
                         .frame(width: frame.width, height: frame.height)
                         .clipShape(PaneCard.panelClip(covers: panel.covers))
                         .position(x: frame.midX, y: frame.midY)
@@ -738,8 +738,10 @@ struct TerminalPane: View {
 
     /// The terminal background fill, or clear when translucent — then the surface and
     /// window stay see-through.
-    private var paneBackground: Color {
-        settings.isBackgroundTranslucent ? .clear : Color(nsColor: settings.terminalBackgroundColor)
+    private func paneBackground(for sessionID: Session.ID) -> Color {
+        if settings.isBackgroundTranslucent { return .clear }
+        let chosen = store.terminalBackground(for: sessionID)?.color(displayP3: settings.displayP3)
+        return Color(nsColor: chosen ?? settings.terminalBackgroundColor)
     }
 }
 
@@ -992,7 +994,7 @@ private struct InactiveWindowPane: View {
             isFullScreen: window.isFullScreen, cardWindowMinX: geometry.paneMinX + card.minX)
         let rect = PaneCard.panelLayout(in: card, isOpen: false, width: 0).terminal
         PaneCardChrome(session: session, isSelected: id == window.selectedSessionID,
-                       background: paneBackground, controlsClearance: clearance, publishesGeometry: false,
+                       background: paneBackground(for: id), controlsClearance: clearance, publishesGeometry: false,
                        contentFade: fade)
             .frame(width: card.width, height: card.height)
             .position(x: card.midX, y: card.midY)
@@ -1024,7 +1026,7 @@ private struct InactiveWindowPane: View {
             }
         }
         .frame(width: rect.width, height: rect.height)
-        .background(paneBackground)
+        .background(paneBackground(for: id))
         .clipShape(PaneCard.bodyClip(leading: true, trailing: true))
         .position(x: rect.midX, y: rect.midY)
         .opacity(fade)
@@ -1053,8 +1055,10 @@ private struct InactiveWindowPane: View {
     /// while the window changes between them.
     private var viewer: AnyHashable { "inactive-\(ObjectIdentifier(window).debugDescription)" }
 
-    private var paneBackground: Color {
-        settings.isBackgroundTranslucent ? .clear : Color(nsColor: settings.terminalBackgroundColor)
+    private func paneBackground(for sessionID: Session.ID) -> Color {
+        if settings.isBackgroundTranslucent { return .clear }
+        let chosen = store.terminalBackground(for: sessionID)?.color(displayP3: settings.displayP3)
+        return Color(nsColor: chosen ?? settings.terminalBackgroundColor)
     }
 }
 
@@ -1974,7 +1978,9 @@ private struct PaneCardChrome: View {
     /// The header's text and icons follow the program's color, so a light
     /// program in dark mode keeps a readable title.
     private var headerScheme: ColorScheme? {
-        guard let color = programColor?.usingColorSpace(.sRGB) else { return nil }
+        let chosen = settings.isBackgroundTranslucent
+            ? nil : store.terminalBackground(for: session.id)?.color(displayP3: settings.displayP3)
+        guard let color = (programColor ?? chosen)?.usingColorSpace(.sRGB) else { return nil }
         let luminance = 0.2126 * color.redComponent + 0.7152 * color.greenComponent + 0.0722 * color.blueComponent
         return luminance > 0.5 ? .light : .dark
     }

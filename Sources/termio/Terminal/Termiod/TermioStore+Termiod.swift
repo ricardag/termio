@@ -214,11 +214,13 @@ extension TermioStore {
         link.onStreamSignal = { [weak self] signal in
             self?.noteStreamSignal(signal, for: session.id)
         }
-        if let colors = streamTheme(dark: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua) {
+        if let colors = streamTheme(
+            dark: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+            for: session.id) {
             link.setStreamTheme(colors)
         }
         link.setStreamScrollback(bytes: streamScrollbackBytes)
-        if let answers = hostAnswers() { link.setHostAnswers(answers) }
+        if let answers = hostAnswers(for: session.id) { link.setHostAnswers(answers) }
         link.onConnectionLost = { [weak self, weak inMemory] attempts in
             self?.applyTermiodConnectionLost(
                 for: session.id, attempts: attempts, surface: inMemory)
@@ -3398,7 +3400,9 @@ extension TermioStore {
     /// What termiod answers a program's terminal queries with on this Mac's
     /// behalf (`vt_answers`): the embedded surface's name, and the theme and
     /// appearance the window shows, as the embedded surface would answer.
-    func hostAnswers(windowAppearance: NSAppearance? = nil) -> Termiod.HostAnswers? {
+    func hostAnswers(
+        for sessionID: Session.ID? = nil, windowAppearance: NSAppearance? = nil
+    ) -> Termiod.HostAnswers? {
         let dark: Bool
         switch settings.appearanceMode {
         case .light: dark = false
@@ -3411,19 +3415,22 @@ extension TermioStore {
             let appearance = windowAppearance ?? NSApp.mainWindow?.effectiveAppearance ?? NSApp.effectiveAppearance
             dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         }
-        guard let theme = streamTheme(dark: dark) else { return nil }
+        guard let theme = streamTheme(dark: dark, for: sessionID) else { return nil }
         func hex(_ color: GhosttyColorRgb) -> String { String(format: "%02x%02x%02x", color.r, color.g, color.b) }
         return Termiod.HostAnswers(
             xtversion: "ghostty \(embeddedGhosttyVersion())",
             foreground: hex(theme.foreground), background: hex(theme.background), cursor: theme.cursor.map(hex),
-            palette: theme.palette.map(hex), dark: dark)
+            // A chosen color decides this for itself, whatever the window shows.
+            palette: theme.palette.map(hex), dark: terminalBackground(for: sessionID)?.isDark ?? dark)
     }
 
     /// Hands every link the current answers: on a theme change, and when the
     /// window's appearance flips.
     func refreshHostAnswers(windowAppearance: NSAppearance? = nil) {
-        guard let answers = hostAnswers(windowAppearance: windowAppearance) else { return }
-        for link in termiodLinks.values { link.setHostAnswers(answers) }
+        for (id, link) in termiodLinks {
+            guard let answers = hostAnswers(for: id, windowAppearance: windowAppearance) else { continue }
+            link.setHostAnswers(answers)
+        }
     }
 
     /// The embedded surface's `scrollback-limit`, which the UI speaks in
@@ -3433,7 +3440,10 @@ extension TermioStore {
     /// The theme for one appearance as the colors a client terminal resolves
     /// against. The same choice `makeTheme` hands the embedded surface: the
     /// picked theme, else Afterglow in dark and termio's Alabaster in light.
-    func streamTheme(dark: Bool) -> TermiodStreamTerminal.Theme? {
+    func streamTheme(dark appearanceIsDark: Bool, for sessionID: Session.ID? = nil) -> TermiodStreamTerminal.Theme? {
+        let terminalBackground = terminalBackground(for: sessionID)
+        let dark = terminalBackground?.isDark ?? appearanceIsDark
+        let cacheKey = "\(dark) \(terminalBackground?.hex ?? "")"
         let name = dark ? settings.darkThemeName : settings.lightThemeName
         let key = StreamThemeCacheKey(
             dark: dark,
@@ -3443,7 +3453,7 @@ extension TermioStore {
             improveContrast: settings.improveContrast,
             forceThemePalette: settings.forceThemePalette
         )
-        if let cached = streamThemeCache[dark], cached.key == key {
+        if let cached = streamThemeCache[cacheKey], cached.key == key {
             return cached.value
         }
         var overrides: [Int: String] = [:]
@@ -3459,7 +3469,7 @@ extension TermioStore {
             overrides = [7: "4D4D4D", 15: "262626"]
         }
         guard let definition else {
-            streamThemeCache[dark] = (key, nil)
+            streamThemeCache[cacheKey] = (key, nil)
             return nil
         }
         let cursorStyle = switch key.cursorStyle {
@@ -3478,7 +3488,8 @@ extension TermioStore {
             dark: dark
         )
         theme?.forcesPalette = key.forceThemePalette
-        streamThemeCache[dark] = (key, theme)
+        if let terminalBackground { background = terminalBackground.hex }
+        streamThemeCache[cacheKey] = (key, theme)
         return theme
     }
 }

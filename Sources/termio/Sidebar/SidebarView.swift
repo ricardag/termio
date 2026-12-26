@@ -576,6 +576,7 @@ func projectMenuItems(store: TermioStore, settings: AppSettings, project: Projec
                 .map { preset in .agent(preset) { addSession(preset) } }),
             .separator,
         ]
+        items.append(store.backgroundColorMenuItem(for: project))
         items.append(.action(localized("Copy Path")) {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(project.path, forType: .string)
@@ -598,6 +599,7 @@ func projectMenuItems(store: TermioStore, settings: AppSettings, project: Projec
         }
     }
     items.append(.separator)
+    items.append(store.backgroundColorMenuItem(for: project))
     items.append(.action(localized("Reveal in Finder")) {
         NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: project.path)
     })
@@ -638,6 +640,11 @@ func sessionMenuItems(store: TermioStore, session: Session) -> [SidebarMenuItem]
         .separator,
         .action(localized("Close Tab")) { store.requestCloseSession(session.id) },
     ])
+    // Beside Rename, with the other things that change how the tab looks. A tool tab has no terminal.
+    if session.tool == nil,
+       let separator = items.indices.dropFirst(2).first(where: { if case .separator = items[$0] { true } else { false } }) {
+        items.insert(store.backgroundColorMenuItem(for: session), at: separator)
+    }
     return items
 }
 

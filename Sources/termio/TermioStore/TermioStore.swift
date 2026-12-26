@@ -701,7 +701,7 @@ final class TermioStore: ObservableObject {
     /// settings inputs so `TerminalPane.body` avoids scanning fonts and merging
     /// 256-entry palettes on every SwiftUI update.
     var streamAppearanceCache: (key: StreamAppearanceCacheKey, value: TermiodStreamRenderer.Appearance)?
-    var streamThemeCache: [Bool: (key: StreamThemeCacheKey, value: TermiodStreamTerminal.Theme?)] = [:]
+    var streamThemeCache: [String: (key: StreamThemeCacheKey, value: TermiodStreamTerminal.Theme?)] = [:]
 
     /// Opens a file on another machine in a Files tab, as a read-only copy.
     func openRemoteFile(inTool id: Session.ID, path: String, name: String, provider: DeviceFileProvider,

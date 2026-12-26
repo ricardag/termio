@@ -197,7 +197,7 @@ extension TermioStore {
             applyAppearance(to: &builder)
         }
         let state = TerminalViewState(controller: controller)
-        state.controller.setTheme(makeTheme())
+        state.controller.setTheme(makeTheme(for: session.id))
         // Honor ghostty's close request (fired when the child has exited and the
         // user presses a key, fulfilling the "Press any key to close" prompt) by
         // removing the session — the same thing the sidebar's Close does. Without
@@ -582,10 +582,9 @@ extension TermioStore {
     /// reports an actual change, pump the core briefly to flush the redraw now.
     func applyAppearanceToOpenSurfaces() {
         let appearance = appearanceConfiguration()
-        let theme = makeTheme()
-        for state in surfaces.values {
+        for (id, state) in surfaces {
             let configChanged = state.controller.setTerminalConfiguration(appearance)
-            let themeChanged = state.controller.setTheme(theme)
+            let themeChanged = state.controller.setTheme(makeTheme(for: id))
             if configChanged || themeChanged {
                 pumpRendering(state, duration: 0.5)
             }
@@ -764,8 +763,15 @@ extension TermioStore {
     /// rather than libghostty's Alabaster (#F7F7F7), because the agent UIs paint
     /// their own grey panels over it and an off-white background just reads as
     /// unstyled. The dark default is Afterglow.
-    private func makeTheme() -> TerminalTheme {
-        TerminalTheme(
+    private func makeTheme(for sessionID: Session.ID) -> TerminalTheme {
+        if let background = terminalBackground(for: sessionID) {
+            let name = background.isDark ? settings.darkThemeName : settings.lightThemeName
+            let base = Self.themeConfiguration(named: name)
+                ?? (background.isDark ? .afterglow : Self.lightDefaultTheme)
+            let tinted = base.background(background.hex)
+            return TerminalTheme(light: tinted, dark: tinted)
+        }
+        return TerminalTheme(
             light: Self.themeConfiguration(named: settings.lightThemeName) ?? Self.lightDefaultTheme,
             dark: Self.themeConfiguration(named: settings.darkThemeName) ?? .afterglow
         )

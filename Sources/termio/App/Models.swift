@@ -228,6 +228,9 @@ struct Project: Identifiable, Hashable, Codable {
     /// resolves to a device.
     var remoteCheckouts: [String: String] = [:]
 
+    /// Terminal background for this project's sessions, as six hexadecimal digits.
+    var backgroundColorHex: String?
+
     /// The id of this row's project in its machine's view
     /// (`docs/design/20261025-termiod-owns-the-view.md`), once the host has
     /// one. The row and the host project are matched by it, so a path this
@@ -243,7 +246,7 @@ struct Project: Identifiable, Hashable, Codable {
 extension Project {
     private enum CodingKeys: String, CodingKey {
         case id, workspaceID, name, path, branch, sessions, remoteCheckouts
-        case hostProjectID, hostSeed
+        case hostProjectID, hostSeed, backgroundColorHex
     }
 
     init(from decoder: Decoder) throws {
@@ -258,6 +261,7 @@ extension Project {
             try container.decodeIfPresent([String: String].self, forKey: .remoteCheckouts) ?? [:]
         hostProjectID = try container.decodeIfPresent(String.self, forKey: .hostProjectID)
         hostSeed = try container.decodeIfPresent(String.self, forKey: .hostSeed)
+        backgroundColorHex = try container.decodeIfPresent(String.self, forKey: .backgroundColorHex)
     }
 
     /// The recorded checkout for one machine, addressed by device where the app
@@ -421,6 +425,9 @@ struct Session: Identifiable, Hashable, Codable {
     /// indistinguishable from one the user typed.
     var givenTitle: String?
 
+    /// This tab's terminal background, as six hexadecimal digits. It wins over the project's.
+    var backgroundColorHex: String?
+
     /// Which agent (or plain shell) this session runs.
     var agent: AgentPreset
     var createdAt: Date
@@ -583,7 +590,7 @@ struct Session: Identifiable, Hashable, Codable {
         case id, title, agent, createdAt, resumeID, launched, launchedAt,
              liveTitle, promptTitle, lastWorkingDirectory, spawnDirectory, sshHost,
              termiodRemoteHost, termiodRemoteCwd, deviceID, termiodSessionName,
-             termiodDaemonID, givenTitle, tool
+             termiodDaemonID, givenTitle, tool, backgroundColorHex
     }
 
     /// Keys a state file may still carry from a removed feature, read once on decode.
@@ -645,6 +652,7 @@ struct Session: Identifiable, Hashable, Codable {
         givenTitle = try container.decodeIfPresent(String.self, forKey: .givenTitle)
             ?? Self.recoveredGivenTitle(title, agent: agent, remoteHost: termiodRemoteHost)
         tool = try container.decodeIfPresent(ToolKind.self, forKey: .tool)
+        backgroundColorHex = try container.decodeIfPresent(String.self, forKey: .backgroundColorHex)
     }
 }
 
