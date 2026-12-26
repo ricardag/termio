@@ -678,7 +678,9 @@ extension TermioStore {
                 builder.withFontFamily(cjkFallback)
             }
         }
-        builder.withFontSize(Float(settings.fontSize))
+        // Decimals are written as `custom` here and below: libghostty-swift formats them
+        // for the user's locale, and Ghostty rejects "1,5".
+        builder.withCustom("font-size", String(settings.fontSize))
         builder.withFontThicken(settings.fontThicken)
         builder.withCustom("font-thicken-strength", String(max(0, min(255, settings.smoothingStrength))))
         builder.withCustom("alpha-blending", settings.textBlending.rawValue)
@@ -722,7 +724,7 @@ extension TermioStore {
         // visible gap between the title and the first prompt line.
         builder.withWindowPaddingX(settings.windowPadding)
         builder.withWindowPaddingY(Self.terminalWindowPaddingY)
-        builder.withBackgroundOpacity(settings.backgroundOpacity)
+        builder.withCustom("background-opacity", String(settings.backgroundOpacity))
         builder.withBackgroundBlur(settings.backgroundBlur)
 
         // Ghostty measures scrollback in bytes; the UI speaks megabytes.
@@ -783,7 +785,7 @@ extension TermioStore {
         .background("FFFFFF")
         .palette(7, color: "#4D4D4D")
         .palette(15, color: "#262626")
-        .minimumContrast(lightContrastFloor)
+        .custom("minimum-contrast", String(lightContrastFloor))
 
     /// The WCAG floor libghostty enforces per glyph, against that glyph's own
     /// background, for light themes only.
@@ -808,7 +810,7 @@ extension TermioStore {
         guard !name.isEmpty, let definition = ThemeLibrary.theme(named: name) else { return nil }
         let configuration = definition.toTerminalConfiguration()
         guard !definition.isDark else { return configuration }
-        return configuration.minimumContrast(Self.lightContrastFloor)
+        return configuration.custom("minimum-contrast", String(Self.lightContrastFloor))
     }
 
     /// Drives `ghostty_app_tick` at display rate for a short window so a config
