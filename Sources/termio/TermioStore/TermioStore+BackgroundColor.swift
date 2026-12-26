@@ -21,6 +21,16 @@ struct TerminalBackground: Equatable {
     /// the system appearance is.
     var isDark: Bool { 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5 }
 
+    /// A vivid shade of the same hue, for the marks that name the color: the pane header
+    /// and the sidebar. Dim enough on every hue that white text stays readable on it.
+    var accent: NSColor {
+        let base = NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+        let gray = base.saturationComponent < 0.02
+        return NSColor(
+            colorSpace: .sRGB, hue: base.hueComponent, saturation: gray ? 0 : 0.75,
+            brightness: 0.5, alpha: 1)
+    }
+
     /// The preset's name, from either appearance's set, else nil for a custom color.
     static func presetName(hex: String) -> String? {
         (presets(dark: true) + presets(dark: false)).first { $0.hex == hex }?.name

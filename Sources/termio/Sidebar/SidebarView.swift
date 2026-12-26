@@ -1227,6 +1227,15 @@ private struct SessionRow: View {
                                 isHovering: isHovering && !isLiftedOut,
                                 chrome: chrome, isGlass: true, isArming: isArming)
                 .overlay { AgentStatusRowTint(status: isLiftedOut ? .idle : status) }
+                .overlay(alignment: .leading) {
+                    if !isLiftedOut, let color = store.terminalBackground(for: session.id) {
+                        Capsule()
+                            .fill(Color(nsColor: color.accent))
+                            .frame(width: 4)
+                            .padding(.vertical, 6)
+                            .padding(.leading, 3)
+                    }
+                }
                 // The row background spans the whole row, inset included: what the
                 // bracket has to reach.
                 .onGeometryChange(for: CGFloat.self) { proxy in

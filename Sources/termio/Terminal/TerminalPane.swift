@@ -1948,7 +1948,15 @@ private struct PaneCardChrome: View {
                 .opacity(contentFade)
             Spacer(minLength: 0)
         }
-        .background(cardBackground, in: PaneCard.shape)
+        .background {
+            ZStack(alignment: .top) {
+                cardBackground
+                if let headerAccent {
+                    headerAccent.frame(height: PaneCard.headerHeight)
+                }
+            }
+            .clipShape(PaneCard.shape)
+        }
         .coordinateSpace(.named(PaneCard.coordinateSpace))
     }
 
@@ -1976,9 +1984,16 @@ private struct PaneCardChrome: View {
         programColor.map { Color(nsColor: $0) } ?? background
     }
 
+    /// The band that names the tab's color. It stands apart from the status colors,
+    /// which stay on the card's border and the pill.
+    private var headerAccent: Color? {
+        store.terminalBackground(for: session.id).map { Color(nsColor: $0.accent) }
+    }
+
     /// The header's text and icons follow the program's color, so a light
     /// program in dark mode keeps a readable title.
     private var headerScheme: ColorScheme? {
+        if headerAccent != nil { return .dark }
         let chosen = settings.isBackgroundTranslucent
             ? nil : store.terminalBackground(for: session.id)?.color(displayP3: settings.displayP3)
         guard let color = (programColor ?? chosen)?.usingColorSpace(.sRGB) else { return nil }
@@ -2021,7 +2036,7 @@ private struct PaneCardChrome: View {
                     // Two tabs in one folder share a path, so the tab's own name leads.
                     if let name {
                         Text(name)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 12, weight: headerAccent == nil ? .medium : .bold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .help(name)

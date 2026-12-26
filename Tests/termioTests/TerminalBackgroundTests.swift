@@ -30,4 +30,13 @@ final class TerminalBackgroundTests: XCTestCase {
         let restored = try JSONDecoder().decode(Session.self, from: JSONEncoder().encode(session))
         XCTAssertEqual(restored.backgroundColorHex, "2D1115")
     }
+
+    func testAccentKeepsWhiteTextReadableOnEveryPreset() throws {
+        for preset in TerminalBackground.presets(dark: true) + TerminalBackground.presets(dark: false) {
+            let accent = try XCTUnwrap(TerminalBackground(hex: preset.hex)).accent
+            let luminance = 0.2126 * accent.redComponent + 0.7152 * accent.greenComponent
+                + 0.0722 * accent.blueComponent
+            XCTAssertLessThan(luminance, 0.5, preset.name)
+        }
+    }
 }
