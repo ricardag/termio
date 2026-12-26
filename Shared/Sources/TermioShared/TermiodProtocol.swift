@@ -549,14 +549,16 @@ public enum Termiod {
     /// nobody. A rendering attachment writes v0's exact four bytes, so the only
     /// payload an old host cannot read is the one it has no policy for anyway.
     public static func viewportPayload(
-        rows: UInt16, cols: UInt16, rendering: Bool = true
+        rows: UInt16, cols: UInt16, rendering: Bool = true, claim: Bool = false
     ) -> Data {
         var payload = Data(capacity: 5)
         var bigEndianRows = rows.bigEndian
         var bigEndianCols = cols.bigEndian
         withUnsafeBytes(of: &bigEndianRows) { payload.append(contentsOf: $0) }
         withUnsafeBytes(of: &bigEndianCols) { payload.append(contentsOf: $0) }
-        if !rendering { payload.append(0) }
+        if !rendering || claim {
+            payload.append((rendering ? 0x01 : 0) | (claim ? 0x02 : 0))
+        }
         return payload
     }
 

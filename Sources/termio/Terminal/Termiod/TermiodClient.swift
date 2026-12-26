@@ -1823,6 +1823,9 @@ final class TermiodSessionLink: @unchecked Sendable {
     /// Whether the pending viewport/visibility update should flush immediately
     /// once attached rather than waiting out the animation debounce.
     private var viewportImmediate = false
+    /// The pending declaration says a person is at this screen. Spent by one send,
+    /// so a later automatic declaration cannot take the size from another device.
+    private var viewportClaims = false
     /// The grid libghostty says this surface is actually laid out at, nil until
     /// it first says. Read only by the repaint arming below — it is never what
     /// goes on the wire.
@@ -2887,7 +2890,9 @@ final class TermiodSessionLink: @unchecked Sendable {
     /// caller rather than read from `GeometryDragTracker` here: this runs on
     /// `workQueue`, a drag is an AppKit fact, and the two are not the same
     /// instant.
-    func setViewport(rows: Int, cols: Int, userDriven: Bool = false, immediate: Bool = false) {
+    func setViewport(
+        rows: Int, cols: Int, userDriven: Bool = false, immediate: Bool = false, claims: Bool = false
+    ) {
         let size = TerminalGrid(rows: UInt16(clamping: rows), cols: UInt16(clamping: cols))
         workQueue.async { [self] in
             // Record the geometry even while disconnected so the next attach
@@ -2898,6 +2903,7 @@ final class TermiodSessionLink: @unchecked Sendable {
             viewportIsUserDriven = userDriven
             viewportImmediate = immediate
             guard !closed, attached else { return }
+            if claims { viewportClaims = true }
             if immediate, !userDriven {
                 viewportGeneration &+= 1
                 flushViewportLocked()
@@ -2929,7 +2935,9 @@ final class TermiodSessionLink: @unchecked Sendable {
     /// counting toward the session's size; showing it again puts its viewport
     /// back in the running. Passing `viewport` updates both atomically so a
     /// returning tab never declares `rendering = true` with a stale grid first.
-    func setRendering(_ showing: Bool, viewport: TerminalGrid? = nil, immediate: Bool = false) {
+    func setRendering(
+        _ showing: Bool, viewport: TerminalGrid? = nil, immediate: Bool = false, claims: Bool = false
+    ) {
         workQueue.async { [self] in
             var changed = false
             if let viewport, viewport.rows > 0, viewport.cols > 0, viewportGrid != viewport {
@@ -2946,6 +2954,7 @@ final class TermiodSessionLink: @unchecked Sendable {
                 viewportImmediate = true
             }
             guard !closed, attached else { return }
+            if changed, claims { viewportClaims = true }
             if changed {
                 if immediate, showing {
                     viewportGeneration &+= 1
@@ -3298,6 +3307,8 @@ final class TermiodSessionLink: @unchecked Sendable {
         guard let transport else { return }
         guard hostSizesByPolicy || isWriter else { return }
         let showing = hostSizesByPolicy ? rendering : true
+        let claim = viewportClaims && showing && hostSizesByPolicy
+        viewportClaims = false
         if let sent = sentViewport, sent.grid == viewportGrid, sent.rendering == showing { return }
         // A shrinking surface stays at the session's grid until this declaration
         // is answered; leading there would split rows at widths the child never
@@ -3311,7 +3322,7 @@ final class TermiodSessionLink: @unchecked Sendable {
         try writeFrameLocked(
             transport, kind: .resize,
             payload: Termiod.viewportPayload(
-                rows: viewportGrid.rows, cols: viewportGrid.cols, rendering: showing))
+                rows: viewportGrid.rows, cols: viewportGrid.cols, rendering: showing, claim: claim))
         sentViewport = (viewportGrid, showing)
     }
 

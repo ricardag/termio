@@ -257,7 +257,9 @@ extension TermioStore {
         // queue reads it a scheduling hop later, when the drag may be over.
         termiodLinks[id]?.setViewport(
             rows: Int(grid.rows), cols: Int(grid.cols),
-            userDriven: onScreen && dragging)
+            userDriven: onScreen && dragging,
+            // With the app in front, a pane changing shape is the user's doing.
+            claims: onScreen && NSApplication.shared.isActive)
         // Settled, non-animated geometry changes (tab mount, panel toggle, font
         // resize, window snap, Reduce Motion) flush on the next runloop turn once
         // the current layout pass finishes instead of stalling for 400 ms.
@@ -296,7 +298,9 @@ extension TermioStore {
         renderingViewers[id] = viewers.isEmpty ? nil : viewers
         let visible = !viewers.isEmpty
         let immediate = visible && !PaneMotion.isActive && !GeometryDragTracker.shared.isActive
-        termiodLinks[id]?.setRendering(visible, viewport: viewport, immediate: immediate)
+        termiodLinks[id]?.setRendering(
+            visible, viewport: viewport, immediate: immediate,
+            claims: visible && NSApplication.shared.isActive)
     }
 
     // MARK: - Host-reported workstream status

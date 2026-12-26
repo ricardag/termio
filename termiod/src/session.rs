@@ -141,6 +141,7 @@ pub enum SessionMsg {
         rows: u16,
         cols: u16,
         rendering: bool,
+        claim: bool,
     },
     /// `termio server send` — inject input without attaching. Always applied.
     Inject {
@@ -4232,6 +4233,7 @@ fn handle_msg(session: &mut Session, msg: SessionMsg) -> Option<EndReason> {
             rows,
             cols,
             rendering,
+            claim,
         } => {
             // Not gated on the write token, and that is the whole point: an
             // attachment saying how big it is is not a claim on the session.
@@ -4253,7 +4255,9 @@ fn handle_msg(session: &mut Session, msg: SessionMsg) -> Option<EndReason> {
             let typed = rendering && declared.is_some() && entry.typed_unseen.take().is_some();
             // Keep the committed grid when a screen parks. A remaining viewer
             // can request the size on its next layout or take it by typing.
-            if typed {
+            // A client may also say outright that a person is at this screen,
+            // which takes the size the way a keystroke does.
+            if typed || (claim && rendering && declared.is_some()) {
                 session.take_size(&id);
                 session.apply_size_policy();
             } else if rendering {
@@ -4851,6 +4855,7 @@ mod tests {
                 rows,
                 cols,
                 rendering,
+                claim: false,
             },
         );
     }
@@ -5525,6 +5530,44 @@ mod tests {
             (42, 47),
             "nobody saw the owner leave, so the new screen sizes the session"
         );
+
+        session.vt.shut_down();
+        let _ = thread.join();
+    }
+
+    /// The same survivor, saying that a person is at its screen: a resized
+    /// window takes the size without waiting for a keystroke.
+    #[tokio::test]
+    async fn a_claiming_viewport_takes_the_size_from_a_departed_owner() {
+        let Sidecar {
+            commands,
+            results: _results,
+            queue,
+            thread,
+        } = spawn_sidecar(24, 80).unwrap();
+        let (mut session, _events) = test_session(commands, queue);
+        session.pty = Arc::new(Pty::childless_pty_for_resize_test().unwrap());
+
+        let _mac = attach_interactive_client_at(&mut session, "mac", 50, 200);
+        let _phone = attach_interactive_client_at(&mut session, "phone", 42, 47);
+        type_into(&mut session, "phone");
+        handle_msg(
+            &mut session,
+            SessionMsg::RemoveClient {
+                id: ClientId::new("phone"),
+            },
+        );
+        handle_msg(
+            &mut session,
+            SessionMsg::Viewport {
+                id: ClientId::new("mac"),
+                rows: 60,
+                cols: 210,
+                rendering: true,
+                claim: true,
+            },
+        );
+        assert_eq!((session.rows, session.cols), (60, 210));
 
         session.vt.shut_down();
         let _ = thread.join();
@@ -6744,6 +6787,7 @@ mod tests {
                 rows: 40,
                 cols: 120,
                 rendering: true,
+                claim: false,
             },
         )
         .is_none());
@@ -6911,6 +6955,7 @@ mod tests {
                 rows: 24,
                 cols,
                 rendering: true,
+                claim: false,
             });
             tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         }
@@ -6983,6 +7028,7 @@ mod tests {
             rows: 40,
             cols: 120,
             rendering: true,
+            claim: false,
         });
         let carried = carry(&resized.handle).await;
         assert!(
@@ -7008,6 +7054,7 @@ mod tests {
             rows: 40,
             cols: 120,
             rendering: true,
+            claim: false,
         });
         let mut carried = carry(&session.handle).await;
         assert!(!carried.info.ring_reconstructs_screen);
@@ -7264,6 +7311,7 @@ mod tests {
             rows: 30,
             cols: 100,
             rendering: true,
+            claim: false,
         });
 
         // Two signals: the resize's own SIGWINCH, then the settle nudge.

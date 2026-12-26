@@ -3917,12 +3917,14 @@ async fn run_attach<R: AsyncRead + Unpin>(
                 rows,
                 cols,
                 rendering,
+                claim,
             })) => {
                 handle.send(SessionMsg::Viewport {
                     id: client_id.clone(),
                     rows,
                     cols,
                     rendering,
+                    claim,
                 });
             }
             // Version skew, not a broken pipe: the request fails, the

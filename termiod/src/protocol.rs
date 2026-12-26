@@ -157,6 +157,9 @@ pub const MAX_UPLOAD_FRAME_SIZE: usize = 64 * 1024;
 /// `R` flags bit 0: this attachment is showing the session. Absent flags byte
 /// means set — v0's four-byte payload is a rendering attachment.
 pub const VIEWPORT_RENDERING: u8 = 0x01;
+/// `R` flags bit 1: a person is at this screen, so its viewport takes the size.
+/// A host that predates the bit ignores it.
+pub const VIEWPORT_CLAIM: u8 = 0x02;
 
 /// A single decoded frame off the wire.
 #[derive(Debug)]
@@ -176,6 +179,7 @@ pub enum Frame {
         rows: u16,
         cols: u16,
         rendering: bool,
+        claim: bool,
     },
     Event(Event),
     Snapshot(Snapshot),
@@ -2906,10 +2910,12 @@ pub async fn read_frame<R: AsyncReadExt + Unpin>(r: &mut R) -> Result<Option<Fra
         let rows = u16::from_be_bytes([payload[0], payload[1]]);
         let cols = u16::from_be_bytes([payload[2], payload[3]]);
         let rendering = len < 5 || (payload[4] & VIEWPORT_RENDERING != 0);
+        let claim = len == 5 && (payload[4] & VIEWPORT_CLAIM != 0);
         return Ok(Some(Frame::Viewport {
             rows,
             cols,
             rendering,
+            claim,
         }));
     }
 
@@ -2963,10 +2969,14 @@ pub async fn read_frame<R: AsyncReadExt + Unpin>(r: &mut R) -> Result<Option<Fra
             let rendering = payload
                 .get(4)
                 .is_none_or(|flags| flags & VIEWPORT_RENDERING != 0);
+            let claim = payload
+                .get(4)
+                .is_some_and(|flags| flags & VIEWPORT_CLAIM != 0);
             Ok(Some(Frame::Viewport {
                 rows,
                 cols,
                 rendering,
+                claim,
             }))
         }
         KIND_EVENT => {
