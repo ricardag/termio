@@ -919,6 +919,7 @@ extension TermioStore {
                 viewlessHosts.insert(device.id)
             }
             reconcileExternalSessions(live, from: device, route: route)
+            restoreLiveStatuses(from: live, for: device)
             // After the host view, so a project another client removed has
             // already lost its tabs and none of them is started again.
             restartLostSessions(named: lost, tombstones: payload.tombstones, on: route)
@@ -2361,6 +2362,25 @@ extension TermioStore {
         updateSession(id) { $0.termiodDaemonID = daemonID }
     }
 
+    /// A status event only marks a change, so an app opened in the middle of a
+    /// turn would show nothing until the next one. The roster carries the current
+    /// state; it fills in rows that have none and never overrides one.
+    func restoreLiveStatuses(from live: [Termiod.SessionInformation], for device: KnownDevice) {
+        let statuses = Dictionary(
+            live.map { (Self.daemonKey($0), $0.status) }, uniquingKeysWith: { first, _ in first })
+        for session in sessions(authoredFor: device) where status(for: session.id) == .idle {
+            switch statuses[daemonSessionName(for: session)] {
+            case "working":
+                setStatus(.working, for: session.id)
+                lastWorkingAt[session.id] = Date()
+            case "needs_you":
+                flagBlockingAttention(for: session.id)
+            default:
+                break
+            }
+        }
+    }
+
     /// Writes the daemon's own id onto every row the roster answers for, so a
     /// later close can journal it. This is what arms the sweep's identity gate
     /// for rows that are never surfaced this run — a restored row closed
@@ -3468,6 +3488,7 @@ extension TermioStore {
             background = "FFFFFF"
             overrides = [7: "4D4D4D", 15: "262626"]
         }
+        if let terminalBackground { background = terminalBackground.hex }
         guard let definition else {
             streamThemeCache[cacheKey] = (key, nil)
             return nil
@@ -3488,7 +3509,6 @@ extension TermioStore {
             dark: dark
         )
         theme?.forcesPalette = key.forceThemePalette
-        if let terminalBackground { background = terminalBackground.hex }
         streamThemeCache[cacheKey] = (key, theme)
         return theme
     }

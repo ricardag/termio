@@ -377,7 +377,8 @@ struct TerminalPane: View {
                 // a border drawn underneath would lose its rounded bottom corners.
                 PaneCardBorder(
                     isDraggedSource: isDraggedSource,
-                    isHighlighted: settings.highlightActivePane && isSelected && store.splitRoot != nil && !zoomed
+                    isHighlighted: settings.highlightActivePane && isSelected && store.splitRoot != nil && !zoomed,
+                    status: store.status(for: id)
                 )
                     .frame(width: card.width, height: card.height)
                     .position(x: card.midX, y: card.midY)
@@ -1030,7 +1031,7 @@ private struct InactiveWindowPane: View {
         .clipShape(PaneCard.bodyClip(leading: true, trailing: true))
         .position(x: rect.midX, y: rect.midY)
         .opacity(fade)
-        PaneCardBorder()
+        PaneCardBorder(status: store.status(for: id))
             .frame(width: card.width, height: card.height)
             .position(x: card.midX, y: card.midY)
             .allowsHitTesting(false)
@@ -2016,6 +2017,7 @@ private struct PaneCardChrome: View {
                             .lineLimit(1)
                             .fixedSize()
                     }
+                    AgentStatusPill(status: store.status(for: session.id))
                     // Two tabs in one folder share a path, so the tab's own name leads.
                     if let name {
                         Text(name)
@@ -2347,12 +2349,15 @@ private struct PaneCardProbeView: NSViewRepresentable {
 private struct PaneCardBorder: View {
     var isDraggedSource = false
     var isHighlighted = false
+    var status = SessionStatus.idle
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let shape = PaneCard.shape
-        if isDraggedSource {
+        if !isDraggedSource, let color = status.highlightColor {
+            shape.strokeBorder(color, lineWidth: status == .needsAttention ? 3 : 2)
+        } else if isDraggedSource {
             shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.24 : 0.22),
                                style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
         } else if isHighlighted {

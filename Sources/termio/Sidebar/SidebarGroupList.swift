@@ -232,8 +232,7 @@ private struct SidebarGroupRow: View {
             Spacer(minLength: 4)
             // Working spins at the row's end, as on a session row; the icon stays put.
             if status == .working {
-                WorkingIndicator(tint: .sidebarWorkingInk)
-                    .frame(width: 12, height: 12)
+                AgentSpinner()
             } else if status.showsTrailingMark {
                 StatusDot(status: status, isBadge: false)
                     .frame(width: 12, height: 12)

@@ -157,12 +157,12 @@ extension TermioStore {
     /// (a hook / screen / title "attention" signal). Unlike a one-shot bell, these
     /// have a matching "resolved" transition, so the dot is recorded as blocking
     /// (`blockingAttention`) and survives a click in `markSeen` — looking at a
-    /// permission prompt isn't answering it. Only flags a session the user isn't
-    /// already watching, mirroring the raw `!isViewing` guard it replaces; the flag
+    /// permission prompt isn't answering it. The flag
     /// is still set even when the status write is a no-op, so a bell-set dot already
     /// showing gets *upgraded* to blocking when the real signal arrives.
+    /// The session on screen is flagged too, so a waiting agent looks the same
+    /// wherever it is.
     func flagBlockingAttention(for id: Session.ID) {
-        guard !isViewing(id) else { return }
         failedAttention.remove(id)
         blockingAttention.insert(id)
         setStatus(.needsAttention, for: id)

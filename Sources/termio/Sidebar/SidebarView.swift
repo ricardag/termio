@@ -1150,11 +1150,8 @@ private struct SessionRow: View {
         .overlay(alignment: .trailing) {
             ZStack(alignment: .trailing) {
                 // The status mark holds the close button's slot and gives it up on hover.
-                // No status color: its motion already says "working", and color
-                // stays reserved for the done / attention dots.
                 if status == .working {
-                    WorkingIndicator(tint: .sidebarWorkingInk)
-                        .frame(width: 12, height: 12)
+                    AgentSpinner()
                         .frame(width: 22, height: 22)
                         .opacity(isHovering ? 0 : 1)
                         .allowsHitTesting(false)
@@ -1229,6 +1226,7 @@ private struct SessionRow: View {
             SidebarRowHighlight(isSelected: (isSelected && !isLiftedOut) || isDropTarget,
                                 isHovering: isHovering && !isLiftedOut,
                                 chrome: chrome, isGlass: true, isArming: isArming)
+                .overlay { AgentStatusRowTint(status: isLiftedOut ? .idle : status) }
                 // The row background spans the whole row, inset included: what the
                 // bracket has to reach.
                 .onGeometryChange(for: CGFloat.self) { proxy in
@@ -1472,15 +1470,28 @@ struct StatusDot: View {
     var isBadge = true
 
     var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 7, height: 7)
+        mark
             .padding(1.5)
             .background(Circle().fill(Color(nsColor: .windowBackgroundColor)).opacity(isBadge ? 1 : 0))
             .offset(x: isBadge ? 3 : 0, y: isBadge ? -3 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isBadge ? .topTrailing : .center)
             .opacity(status == .done || status == .needsAttention ? 1 : 0)
             .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private var mark: some View {
+        if status == .needsAttention, !isBadge {
+            PulsingAttentionMark()
+        } else if status == .needsAttention {
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.black, color)
+        } else {
+            Circle()
+                .fill(color)
+                .frame(width: isBadge ? 7 : 10, height: isBadge ? 7 : 10)
+        }
     }
 
     private var color: Color {
@@ -1596,7 +1607,7 @@ private struct SidebarGroupMemberRow: View {
                 .layoutPriority(1)
                 Spacer(minLength: 6)
                 if status == .working {
-                    WorkingIndicator(tint: .sidebarWorkingInk).frame(width: 12, height: 12)
+                    AgentSpinner()
                 } else if status.showsTrailingMark {
                     StatusDot(status: status, isBadge: false).frame(width: 12, height: 12)
                 }

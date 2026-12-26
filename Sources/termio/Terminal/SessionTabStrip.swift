@@ -365,8 +365,7 @@ struct TabIconStack: View {
         ZStack {
             if isLead, showsStatus, status == .working {
                 GlassTile()
-                WorkingIndicator(tint: .sidebarWorkingInk)
-                    .frame(width: 12, height: 12)
+                AgentSpinner()
             } else if let session = store.session(id) {
                 let icon = TabIconTile(session: session, agent: store.effectiveAgent(for: session),
                                        foreground: store.foregroundCommand(for: session.id), size: width)
