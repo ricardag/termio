@@ -46,6 +46,23 @@ final class TermioStoreSelectionTests: XCTestCase {
         return TermioStore(workspaces: [workspace], settings: settings)
     }
 
+    /// The top strip holds what the user opened, and taking a tab off it ends nothing.
+    func testRemovingAnOpenedTabKeepsItsSession() {
+        let first = Session(title: "Terminal 1", agent: .terminal)
+        let second = Session(title: "Terminal 2", agent: .terminal)
+        let unopened = Session(title: "Terminal 3", agent: .terminal)
+        let store = makeStore(sessions: [first, second, unopened])
+        store.selectedSessionID = first.id
+        store.selectedSessionID = second.id
+        XCTAssertEqual(store.openedTabs, [[first.id], [second.id]])
+
+        store.removeOpenedTab([second.id])
+
+        XCTAssertEqual(store.openedTabs, [[first.id]])
+        XCTAssertEqual(store.selectedSessionID, first.id)
+        XCTAssertNotNil(store.session(second.id))
+    }
+
     /// A finished agent's dot is dismissed by looking at it: "ready for you" has
     /// been read the moment its session is on screen.
     func testSelectingAFinishedSessionClearsItsCue() {

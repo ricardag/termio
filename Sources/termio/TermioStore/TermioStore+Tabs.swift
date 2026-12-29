@@ -68,6 +68,41 @@ extension TermioStore {
         return tabs
     }
 
+    func noteOpened(_ id: Session.ID?) {
+        guard let id, session(id) != nil, !openedSessionIDs.contains(id) else { return }
+        openedSessionIDs.append(id)
+    }
+
+    /// The opened sessions as tabs: a split group is one tab, and a closed session is none.
+    var openedTabs: [[Session.ID]] {
+        var placed = Set<Session.ID>()
+        var tabs: [[Session.ID]] = []
+        for id in openedSessionIDs where !placed.contains(id) && session(id) != nil {
+            let members = splitGroups.first { $0.contains(id) }?.leafIDs ?? [id]
+            placed.formUnion(members)
+            tabs.append(members)
+        }
+        return tabs
+    }
+
+    func moveOpenedTab(at from: Int, to: Int) {
+        var tabs = openedTabs
+        guard from != to, tabs.indices.contains(from), tabs.indices.contains(to) else { return }
+        tabs.insert(tabs.remove(at: from), at: to)
+        openedSessionIDs = tabs.flatMap { $0 }
+    }
+
+    /// Takes a tab off the strip without ending its sessions. The selection moves to the
+    /// neighbor when it was on that tab. The last tab stays: the window is still showing it.
+    func removeOpenedTab(_ ids: [Session.ID]) {
+        let tabs = openedTabs
+        guard tabs.count > 1, let index = tabs.firstIndex(of: ids) else { return }
+        if selectedSessionID.map(ids.contains) ?? false {
+            selectedSessionID = tabs[index == tabs.count - 1 ? index - 1 : index + 1].first
+        }
+        openedSessionIDs.removeAll(where: ids.contains)
+    }
+
     /// Moves the tab at `from` to `to` in `group`, as a drag in the tab strip drops it. The tabs
     /// are the group's roster seen through its split groups, so the roster is what moves: the
     /// sidebar shows the same order in the vertical layout, and there is no second order to keep.

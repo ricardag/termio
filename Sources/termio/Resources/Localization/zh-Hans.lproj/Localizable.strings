@@ -1562,6 +1562,8 @@
 	<string>移除项目</string>
 	<key>Remove from List</key>
 	<string>从列表中移除</string>
+	<key>Remove from Tabs</key>
+	<string>从标签页中移除</string>
 	<key>Remove “%@”?</key>
 	<string>移除“%@”？</string>
 	<key>Removed from PATH.</key>

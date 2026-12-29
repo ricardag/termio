@@ -536,7 +536,7 @@ struct TerminalPane: View {
     /// How far `card`'s header starts past its edge to keep clear of the window's controls
     /// (`PaneCard.controlsClearance`). In the horizontal layout the tab strip holds the top row.
     private func controlsClearance(_ card: CGRect, in bounds: CGRect) -> CGFloat {
-        PaneCard.controlsClearance(isTopLeading: PaneCard.isTopLeading(card, in: bounds) && settings.tabLayout == .vertical,
+        PaneCard.controlsClearance(isTopLeading: PaneCard.isTopLeading(card, in: bounds) && !showsTabStrip,
                        isFullScreen: store.windowIsFullScreen, cardWindowMinX: geometry.paneMinX + card.minX)
     }
 
@@ -732,9 +732,9 @@ struct TerminalPane: View {
         }
     }
 
-    /// The horizontal layout's tabs, while there is a session to show them for.
+    /// The tab strip, in either layout, while there is a session to show tabs for.
     private var showsTabStrip: Bool {
-        settings.tabLayout == .horizontal && store.selectedSessionID != nil
+        store.selectedSessionID != nil
     }
 
     /// The terminal background fill, or clear when translucent — then the surface and

@@ -83,6 +83,9 @@ final class TermioStore: ObservableObject {
         // "needs attention" (or unseen "done") is, by definition, answered.
         didSet {
             guard oldValue != selectedSessionID else { return }
+            // The one being left too: a store's first selection is set without this observer.
+            noteOpened(oldValue)
+            noteOpened(selectedSessionID)
             // A maximized panel is a focus mode on one session: leaving it puts the panel back.
             if let maximized = maximizedPanel, maximized != selectedSessionID { restorePanel() }
             let span = Trace.workspace.begin("selection change")
@@ -160,6 +163,15 @@ final class TermioStore: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
             noteArrangementChange(from: oldValue)
             scheduleArrangementPush()
+        }
+    }
+
+    /// The sessions the user has opened, in the order of the top tab strip. A working set:
+    /// removing one here leaves the session in the sidebar.
+    @Published var openedSessionIDs: [Session.ID] = [] {
+        didSet {
+            guard oldValue != openedSessionIDs else { return }
+            persistSoon()
         }
     }
 
@@ -1797,6 +1809,8 @@ final class TermioStore: ObservableObject {
         store.splitGroups = savedGroups.filter { group in
             group.leafIDs.count >= 2 && group.leafIDs.allSatisfy { store.session($0) != nil }
         }
+        store.openedSessionIDs = (snapshot.openedSessionIDs ?? []).filter { store.session($0) != nil }
+        store.noteOpened(store.selectedSessionID)
         // State files written before the runs were kept adjacent can hold a group
         // whose rows a since-ungrouped session still sits between; heal it on load
         // rather than waiting for the next group edit.
@@ -1844,6 +1858,7 @@ final class TermioStore: ObservableObject {
         var savedProjects = projects
         var savedGroups = splitGroups
         var savedSelection = selectedSessionID
+        let savedOpened = openedSessionIDs.filter { session($0) != nil && !walkthrough.contains($0) }
         if !walkthrough.isEmpty {
             for index in savedWorkspaces.indices {
                 savedWorkspaces[index].looseSessions.removeAll { walkthrough.contains($0.id) }
@@ -1867,7 +1882,8 @@ final class TermioStore: ObservableObject {
             selectedSessionID: savedSelection,
             splitGroups: savedGroups,
             inspectorLayouts: layouts.isEmpty ? nil : layouts,
-            closedDaemonSessions: closedSessionJournal.isEmpty ? nil : closedSessionJournal
+            closedDaemonSessions: closedSessionJournal.isEmpty ? nil : closedSessionJournal,
+            openedSessionIDs: savedOpened.isEmpty ? nil : savedOpened
         ))
     }
 

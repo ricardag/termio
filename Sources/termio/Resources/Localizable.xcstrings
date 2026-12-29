@@ -6003,6 +6003,16 @@
         }
       }
     },
+    "Remove from Tabs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从标签页中移除"
+          }
+        }
+      }
+    },
     "Remove “%@”?": {
       "localizations": {
         "zh-Hans": {

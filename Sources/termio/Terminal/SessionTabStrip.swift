@@ -12,6 +12,33 @@ import TermioShared
 /// one click away.
 struct SessionTabStrip: View {
     @EnvironmentObject var store: TermioStore
+    @EnvironmentObject var settings: AppSettings
+
+    /// What the row lists: the selected group's tabs in the horizontal layout, and beside
+    /// the sidebar, the sessions the user has opened from any project.
+    private enum Scope: Equatable {
+        case opened
+        case group(TabGroup)
+    }
+
+    private var scope: Scope? {
+        if settings.tabLayout == .vertical { return .opened }
+        return store.selectedSessionID.flatMap(store.group(of:)).map(Scope.group)
+    }
+
+    private func tabs(in scope: Scope) -> [[Session.ID]] {
+        switch scope {
+        case .opened: store.openedTabs
+        case .group(let group): store.tabs(in: group)
+        }
+    }
+
+    private func move(from: Int, to: Int, in scope: Scope) {
+        switch scope {
+        case .opened: store.moveOpenedTab(at: from, to: to)
+        case .group(let group): store.moveTab(at: from, to: to, in: group)
+        }
+    }
     /// The tab pressed, from mouse-down to mouse-up, whether or not it is ever dragged.
     @State private var press: TabDrag?
     /// The tab under the pointer while it is dragged along the strip.
@@ -27,7 +54,7 @@ struct SessionTabStrip: View {
         let ids: [Session.ID]
         let origin: Int
         let count: Int
-        let group: TabGroup
+        let group: Scope
         var translation: CGFloat
     }
 
@@ -41,7 +68,7 @@ struct SessionTabStrip: View {
     private static var reflow: Animation? { PaneMotion.reflow }
 
     var body: some View {
-        let group = store.selectedSessionID.flatMap(store.group(of:))
+        let group = scope
         HStack(spacing: 4) {
             if !store.sidebarVisible {
                 ChromeMenuButton(icon: .cardStack, help: localized("Groups"), makeMenu: groupMenu)
@@ -50,7 +77,7 @@ struct SessionTabStrip: View {
                 // Safari's sizing: the tabs share the strip's width equally, so one or two fill it.
                 // Past the point where a share drops under `SessionTab.minimumWidth` they stop
                 // shrinking and scroll instead, the selected one kept in view.
-                let tabs = store.tabs(in: group)
+                let tabs = tabs(in: group)
                 let activeIndex = tabs.firstIndex { store.selectedSessionID.map($0.contains) ?? false }
                 GeometryReader { geometry in
                     let tabWidth = SessionTab.width(sharing: geometry.size.width, count: tabs.count)
@@ -68,7 +95,9 @@ struct SessionTabStrip: View {
                                     }
                                     let isDragged = drag?.ids == ids
                                     SessionTab(ids: ids, width: tabWidth, isLifted: isDragged,
-                                               isHovering: drag == nil && hoveredIndex == index)
+                                               isHovering: drag == nil && hoveredIndex == index,
+                                               removesOnly: group == .opened,
+                                               canRemove: tabs.count > 1)
                                         .id(ids.first)
                                         .offset(x: offset(of: index, ids: ids, count: tabs.count, slot: slot))
                                         .zIndex(isDragged ? 1 : 0)
@@ -113,7 +142,7 @@ struct SessionTabStrip: View {
                         }
                         // Scrolled-off tabs end at the strip's own rounded edge instead of drawing
                         // on past it, under the controls beside it.
-                        .clipShape(Capsule(style: .continuous))
+                        .clipShape(Rectangle())
                         .background(TabTrackGlass().allowsHitTesting(false))
                         .onChange(of: store.selectedSessionID, initial: true) { _, selected in
                             guard let tab = tabs.first(where: { selected.map($0.contains) ?? false }) else { return }
@@ -138,7 +167,7 @@ struct SessionTabStrip: View {
     /// into the slot it left. `travel` is measured by the strip's tracker in its own space, which
     /// neither the tab's offset nor a scroll of the strip can pull out from under the pointer.
     /// The pressed tab is not selected: selecting scrolls it into view, mid-drag.
-    private func dragMoved(travel: CGFloat, count: Int, slot: CGFloat, group: TabGroup) {
+    private func dragMoved(travel: CGFloat, count: Int, slot: CGFloat, group: Scope) {
         guard var next = drag ?? press else { return }
         // The first move checks the press still describes the row: a tab that closed while the
         // button was held would leave the pressed index pointing at a different tab.
@@ -156,14 +185,14 @@ struct SessionTabStrip: View {
     }
 
     /// Whether `snapshot`, taken at the press, still names the same tab in the same row.
-    private func isCurrent(_ snapshot: TabDrag, count: Int, group: TabGroup) -> Bool {
+    private func isCurrent(_ snapshot: TabDrag, count: Int, group: Scope) -> Bool {
         snapshot.group == group && snapshot.count == count
-            && store.tabs(in: group).firstIndex(of: snapshot.ids) == snapshot.origin
+            && tabs(in: group).firstIndex(of: snapshot.ids) == snapshot.origin
     }
 
     /// On release the order is committed and the tab eases from where it was let go into its
     /// new slot.
-    private func dropped(count: Int, slot: CGFloat, group: TabGroup) {
+    private func dropped(count: Int, slot: CGFloat, group: Scope) {
         guard let ended = drag else { return }
         // The row the drag began on is gone (a session came or went, or the workspace changed):
         // committing an index into it would move some other tab, so the drag is dropped instead.
@@ -180,7 +209,7 @@ struct SessionTabStrip: View {
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
-            store.moveTab(at: ended.origin, to: destination, in: group)
+            move(from: ended.origin, to: destination, in: group)
             drag = nil
             settle = TabSettle(ids: ended.ids, offset: residual)
         }
@@ -259,7 +288,7 @@ private struct TabTrackGlass: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Capsule(style: .continuous)
+        Rectangle()
             .fill(Color.white.opacity(colorScheme == .dark ? 0.035 : 0.28))
     }
 }
@@ -272,7 +301,7 @@ private struct SelectedTabGlass: ViewModifier {
 
     func body(content: Content) -> some View {
         if isActive {
-            content.background(SelectionGlass(shape: Capsule(style: .continuous)))
+            content.background(SelectionGlass(shape: Rectangle()))
         } else {
             content
         }
@@ -457,6 +486,9 @@ private struct SessionTab: View {
     /// pill still reads as a piece being moved rather than a label sliding over the others.
     var isLifted = false
     var isHovering = false
+    /// The × takes the tab off the strip and leaves its sessions running.
+    var removesOnly = false
+    var canRemove = true
     @State private var isOverClose = false
 
     static let height: CGFloat = 26
@@ -477,12 +509,17 @@ private struct SessionTab: View {
         let title = lead.map(store.displayTitle(for:)) ?? ""
         // Only a lone session closes from its tab: a split group's tab holds several, and which
         // one an × meant would be a guess.
-        let closable = ids.count == 1 ? lead : nil
+        let closable = removesOnly ? (canRemove ? lead : nil) : (ids.count == 1 ? lead : nil)
+        let accent = ids.first.flatMap(store.terminalBackground(for:)).map { Color(nsColor: $0.accent) }
+        let closeHelp = removesOnly ? localized("Remove from Tabs") : localized("Close Tab")
         HStack(spacing: 8) {
             TabIconStack(ids: ids, status: store.combinedTabBadgeStatus(of: ids))
             Text(title)
-                .font(.system(size: 13, weight: isActive ? .medium : .regular))
-                .foregroundStyle(isActive ? .primary : .secondary)
+                .font(.system(size: 13, weight: isActive ? (accent == nil ? .medium : .bold) : .regular))
+                // On a tab's color only white stays readable, whatever the appearance.
+                .foregroundStyle(accent == nil
+                                 ? (isActive ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                                 : AnyShapeStyle(Color.white.opacity(isActive ? 1 : 0.85)))
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
@@ -494,14 +531,31 @@ private struct SessionTab: View {
         .padding(.trailing, 6)
         .frame(width: width, height: Self.height)
         .background(
-            Capsule(style: .continuous)
+            Rectangle()
                 .fill(Color.primary.opacity(!isActive && (isHovering || isLifted) ? 0.06 : 0)))
+        // Behind the title: a wash over it cost the text its contrast.
+        .background {
+            if let accent {
+                Rectangle().fill(accent.opacity(isActive ? 1 : 0.6))
+            }
+        }
         .modifier(SelectedTabGlass(isActive: isActive))
+        .overlay {
+            if let color = store.combinedTabBadgeStatus(of: ids).highlightColor {
+                Rectangle().strokeBorder(color, lineWidth: 2)
+                    .allowsHitTesting(false)
+            } else if isActive, accent != nil {
+                Rectangle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+        }
         // Picture only: the strip's tracker behind the row takes every press but the ×'s.
         .allowsHitTesting(false)
         .overlay(alignment: .trailing) {
             if let closable {
-                Button { store.requestCloseSession(closable.id) } label: {
+                Button {
+                    if removesOnly { store.removeOpenedTab(ids) } else { store.requestCloseSession(closable.id) }
+                } label: {
                     HugeIconView(icon: .close, size: 10, color: .secondary)
                         .frame(width: 18, height: 18)
                         .background(CloseHoverChip(isHovering: isOverClose, diameter: 18))
@@ -509,8 +563,8 @@ private struct SessionTab: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { isOverClose = $0 }
-                .help(localized("Close Tab"))
-                .accessibilityLabel(localized("Close Tab"))
+                .help(closeHelp)
+                .accessibilityLabel(closeHelp)
                 .opacity(isHovering ? 1 : 0)
                 .padding(.trailing, 6)
             }

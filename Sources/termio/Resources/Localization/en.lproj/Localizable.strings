@@ -1562,6 +1562,8 @@
 	<string>Remove Project</string>
 	<key>Remove from List</key>
 	<string>Remove from List</string>
+	<key>Remove from Tabs</key>
+	<string>Remove from Tabs</string>
 	<key>Remove “%@”?</key>
 	<string>Remove “%@”?</string>
 	<key>Removed from PATH.</key>

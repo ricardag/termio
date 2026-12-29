@@ -59,6 +59,8 @@ struct StateFile {
         /// close made while a route was offline — or right before a crash — is
         /// still honored by the next launch's roster sweep.
         var closedDaemonSessions: [ClosedDaemonSession]?
+        /// The top tab strip's sessions (see `TermioStore.openedSessionIDs`).
+        var openedSessionIDs: [Session.ID]?
 
         init(
             workspaces: [Workspace]?,
@@ -67,7 +69,8 @@ struct StateFile {
             selectedSessionID: Session.ID?,
             splitGroups: [SplitNode]?,
             inspectorLayouts: [String: InspectorLayout]?,
-            closedDaemonSessions: [ClosedDaemonSession]? = nil
+            closedDaemonSessions: [ClosedDaemonSession]? = nil,
+            openedSessionIDs: [Session.ID]? = nil
         ) {
             self.workspaces = workspaces
             self.currentWorkspaceID = currentWorkspaceID
@@ -76,6 +79,7 @@ struct StateFile {
             self.splitGroups = splitGroups
             self.inspectorLayouts = inspectorLayouts
             self.closedDaemonSessions = closedDaemonSessions
+            self.openedSessionIDs = openedSessionIDs
         }
     }
 
