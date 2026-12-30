@@ -2033,6 +2033,7 @@ private struct PaneCardChrome: View {
                             .fixedSize()
                     }
                     AgentStatusPill(status: store.status(for: session.id))
+                    SubagentBadge(sessionID: session.id)
                     // Two tabs in one folder share a path, so the tab's own name leads.
                     if let name {
                         Text(name)

@@ -802,6 +802,8 @@
 	<string>完成 Xcode 设置</string>
 	<key>Finish updating Termio’s session host?</key>
 	<string>要完成 Termio server 的更新吗？</string>
+	<key>Finished</key>
+	<string>已完成</string>
 	<key>Fit to Pane</key>
 	<string>适合窗格</string>
 	<key>Focus Pane Down</key>

@@ -802,6 +802,8 @@
 	<string>Finish Setting Up Xcode</string>
 	<key>Finish updating Termio’s session host?</key>
 	<string>Finish updating Termio’s session host?</string>
+	<key>Finished</key>
+	<string>Finished</string>
 	<key>Fit to Pane</key>
 	<string>Fit to Pane</string>
 	<key>Focus Pane Down</key>
